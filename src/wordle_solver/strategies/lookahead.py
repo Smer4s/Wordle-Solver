@@ -1,6 +1,7 @@
 from .strategy import Strategy
 from .risk_aware import RiskAwareStrategy
 from .entropy import EntropyStrategy
+from math import isclose
 
 
 class LookaheadStrategy(Strategy):
@@ -40,18 +41,27 @@ class LookaheadStrategy(Strategy):
         for guess in self._allowed_guesses:
             prob = self.evaluate_guess(guess, candidates, attempts_left)
 
-            replace = False
-            if prob > max_prob:
-                replace = True
-            if prob == max_prob:
-                if guess in candidates and max_guess not in candidates:
-                    replace = True
-                if ((guess in candidates) == (max_guess in candidates)) and guess < max_guess:
-                    replace = True
+            equal_probability = isclose(
+                prob,
+                max_prob,
+                rel_tol=0.0,
+                abs_tol=1e-12,
+            )
+
+            if equal_probability:
+                replace = (
+                    (guess in candidates and max_guess not in candidates)
+                    or (
+                        (guess in candidates) == (max_guess in candidates)
+                        and guess < max_guess
+                    )
+                )
+            else:
+                replace = prob > max_prob
 
             if replace:
-                (max_guess, max_prob) = (guess, prob)
-
+                max_guess, max_prob = guess, prob
+        
         return max_guess
 
     def _calculate_win_probability_no_cache(
@@ -63,10 +73,7 @@ class LookaheadStrategy(Strategy):
             raise ValueError("Expected candidates to not be empty")
 
         self._states_evaluated += 1
-        
-        if len(candidates) > self._max_exact_candidates or attempts_left > 3:
-            return self._risk_strategy.select_guess(candidates, attempts_left)
-        
+
         if attempts_left == 0:
             return 0
 
@@ -84,7 +91,7 @@ class LookaheadStrategy(Strategy):
         self,
         candidates: set[str],
         attempts_left: int,
-    ) -> float:        
+    ) -> float:
         if self._memoization_enabled:
             key = (frozenset(candidates), attempts_left)
             value = self._cache_dict.get(key)

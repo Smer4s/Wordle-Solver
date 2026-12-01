@@ -1,6 +1,7 @@
 import pytest
 from wordle_solver.strategies.lookahead import LookaheadStrategy
 from wordle_solver.strategies.risk_aware import RiskAwareStrategy
+import math
 
 
 def test_single_candidate():
@@ -124,3 +125,19 @@ def test_validation():
         candidates = {"bight"}
         strategy = LookaheadStrategy(allowed_guesses)
         strategy.select_guess(candidates, 7)
+
+def test_regression():
+    allowed_guesses = {"bight", "fight"}
+    
+    strategy = LookaheadStrategy(allowed_guesses)
+    assert strategy.calculate_win_probability(
+    allowed_guesses, 4) != 'bight'
+    
+def test_tie_breaking():
+    candidates = {
+    "atone", "cored", "cutup", "wides", "swish",
+    "oakum", "bolts", "rited", "salve", "haded"
+}   
+    strategy = LookaheadStrategy(candidates)
+    print([(guess, strategy.evaluate_guess(guess, candidates, 3)) for guess in candidates])
+    assert strategy.select_guess(candidates, 3) == 'atone'
